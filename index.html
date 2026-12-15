@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mindoril — A scanner that proves what it finds</title>
+  <meta name="description" content="Mindoril is an independent security research project exploring how an AI system can scan a codebase, then try to exploit what it finds in an air-gapped sandbox — keeping only what reproduces." />
+  <meta name="robots" content="index, follow" />
+  <link rel="icon" type="image/png" href="/assets/mindoril_logo_white.png" />
+  <link rel="canonical" href="https://mindoril.com/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Mindoril — A scanner that proves what it finds" />
+  <meta property="og:description" content="An independent security research project: scan a codebase, then try to exploit what it finds in an air-gapped sandbox. Keep only what reproduces." />
+  <meta property="og:url" content="https://mindoril.com/" />
+
+  <style>
+    :root {
+      --bg: #070910;
+      --panel: #0b0d14;
+      --panel2: #0d0f16;
+      --line: #111827;      /* slate-900 */
+      --line2: #1e293b;     /* slate-800 */
+      --text: #ffffff;
+      --muted: #94a3b8;     /* slate-400 */
+      --muted2: #64748b;    /* slate-500 */
+      --muted3: #475569;    /* slate-600 */
+      --faint: #334155;     /* slate-700 */
+      --teal: #2dd4bf;
+      --teal-bright: #5eead4;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --sky: #38bdf8;
+      --emerald: #34d399;
+      --maxw: 80rem;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    a { color: inherit; text-decoration: none; }
+    svg { display: block; }
+
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding-left: 2rem; padding-right: 2rem; }
+    .wrap-5xl { max-width: 64rem; margin: 0 auto; padding-left: 2rem; padding-right: 2rem; }
+    .wrap-3xl { max-width: 48rem; margin: 0 auto; padding-left: 2rem; padding-right: 2rem; }
+
+    section { border-top: 1px solid var(--line); }
+    .pad-y { padding-top: 6rem; padding-bottom: 6rem; }
+
+    /* Typography */
+    h1 { font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-weight: 800; letter-spacing: -0.02em; color: #fff; margin: 0; }
+    h3 { margin: 0; }
+    .eyebrow {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.2em; color: var(--teal);
+    }
+    .lead { color: var(--muted2); font-size: 0.95rem; line-height: 1.7; }
+    .muted { color: var(--muted2); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-weight: 500; font-size: 0.95rem; border-radius: 0.5rem;
+      padding: 0.7rem 1.1rem; cursor: pointer; border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .btn-teal { background: var(--teal); color: #020617; }
+    .btn-teal:hover { background: var(--teal-bright); }
+    .btn-outline { border-color: var(--faint); color: #cbd5e1; background: transparent; }
+    .btn-outline:hover { color: #fff; border-color: #64748b; }
+    .btn-sm { padding: 0.45rem 0.9rem; font-size: 0.85rem; }
+
+    /* Nav */
+    .nav {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.5rem 2rem; max-width: var(--maxw); margin: 0 auto; width: 100%;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+    .brand img { width: 32px; height: 32px; }
+    .brand span { font-weight: 600; letter-spacing: 0.02em; }
+    .navlinks { display: none; gap: 0.25rem; align-items: center; }
+    .navlinks a {
+      color: var(--muted); font-size: 0.85rem; padding: 0.4rem 0.75rem; border-radius: 0.4rem;
+      transition: color 0.15s ease;
+    }
+    .navlinks a:hover { color: #fff; }
+    @media (min-width: 768px) { .navlinks { display: flex; } }
+
+    /* Hero */
+    .hero { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .hero-glow {
+      position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(ellipse 45% 55% at 80% 42%, rgba(249,115,22,0.10), transparent 70%);
+    }
+    .hero-body { position: relative; z-index: 10; flex: 1; display: flex; align-items: center; padding: 3rem 1.5rem 6rem; }
+    .hero-grid {
+      margin: 0 auto; width: 100%; max-width: var(--maxw);
+      display: grid; gap: 3rem; align-items: center;
+    }
+    @media (min-width: 1024px) { .hero-grid { grid-template-columns: 1fr 1fr; } }
+    .hero-copy { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    @media (min-width: 1024px) { .hero-copy { align-items: flex-start; text-align: left; } }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 2rem;
+      border: 1px solid rgba(17,94,89,0.4); background: rgba(4,47,46,0.2);
+      border-radius: 9999px; padding: 0.3rem 0.8rem;
+    }
+    .pill span { font-size: 11px; color: var(--teal); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
+    .pill svg { width: 12px; height: 12px; }
+
+    .hero h1 { font-size: clamp(2.75rem, 7vw, 4.5rem); line-height: 1; margin: 0; }
+    .grad {
+      background: linear-gradient(90deg, #5eead4, #22d3ee, #14b8a6);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p.intro { margin-top: 1.5rem; max-width: 42rem; font-size: 1rem; color: var(--muted); line-height: 1.7; }
+    .hero-cta { margin-top: 2.5rem; display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: center; }
+    @media (min-width: 1024px) { .hero-cta { justify-content: flex-start; } }
+    .creds { margin-top: 3.5rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; max-width: 48rem; justify-content: center; }
+    @media (min-width: 1024px) { .creds { justify-content: flex-start; } }
+    .creds span { font-size: 11px; color: var(--muted3); }
+
+    .radar-side { display: flex; justify-content: center; }
+    @media (min-width: 1024px) { .radar-side { justify-content: flex-end; } }
+    .radar { position: relative; aspect-ratio: 1/1; width: 100%; max-width: 440px; }
+    .radar-glow {
+      position: absolute; inset: 0; border-radius: 9999px; filter: blur(2rem);
+      background: radial-gradient(circle at 50% 50%, rgba(45,212,191,0.18), transparent 62%);
+    }
+    .radar-sweep { transform-origin: 200px 200px; animation: radar-spin 4s linear infinite; }
+    @keyframes radar-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .radar-sweep { animation: none; } }
+
+    /* Generic grids */
+    .grid { display: grid; gap: 1.5rem; }
+    .cols-2 { grid-template-columns: 1fr; }
+    .cols-3 { grid-template-columns: 1fr; }
+    .cols-4 { grid-template-columns: 1fr; }
+    @media (min-width: 768px) {
+      .cols-2 { grid-template-columns: repeat(2, 1fr); }
+      .cols-3 { grid-template-columns: repeat(3, 1fr); }
+      .cols-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (min-width: 1024px) {
+      .cols-4 { grid-template-columns: repeat(4, 1fr); }
+      .lg-2 { grid-template-columns: repeat(2, 1fr); align-items: center; }
+    }
+
+    .h2-lg { font-size: clamp(1.75rem, 4vw, 2.25rem); }
+    .maxw-2xl { max-width: 42rem; }
+    .maxw-3xl { max-width: 48rem; }
+
+    .border-l { border-left: 1px solid var(--line2); padding-left: 1rem; }
+    .card { border-radius: 0.5rem; border: 1px solid var(--line); background: rgba(2,6,23,0.4); padding: 1.25rem; }
+    .card h3 { font-size: 0.875rem; font-weight: 600; color: #f1f5f9; }
+    .card p { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--muted2); line-height: 1.6; }
+    .label-top { color: var(--muted2); font-size: 0.875rem; font-weight: 600; }
+    .body-sm { margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted2); line-height: 1.6; }
+
+    .step { border-top: 1px solid var(--line2); padding-top: 1.25rem; }
+    .step .n { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; color: var(--teal); }
+    .step h3 { margin-top: 0.5rem; font-size: 1rem; font-weight: 600; color: #fff; }
+
+    .pillar svg { width: 20px; height: 20px; color: var(--teal); }
+    .pillar h3 { margin-top: 1rem; font-size: 1rem; font-weight: 600; color: #fff; }
+    .pillar p { margin-top: 0.5rem; font-size: 0.875rem; color: var(--muted2); line-height: 1.7; }
+
+    /* App frame (product shots) */
+    .frame { border-radius: 0.5rem; border: 1px solid var(--line2); background: var(--panel); overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6); }
+    .frame-bar { display: flex; align-items: center; gap: 0.5rem; border-bottom: 1px solid var(--line2); background: rgba(2,6,23,0.8); padding: 0.5rem 0.75rem; }
+    .dot { height: 8px; width: 8px; border-radius: 9999px; }
+    .frame-title { margin-left: 0.5rem; font-size: 10px; text-transform: uppercase; letter-spacing: 0.15em; color: var(--muted3); }
+    .frame-body { padding: 1rem; }
+
+    .tbl-head, .tbl-row { display: grid; grid-template-columns: 1fr auto auto; gap: 0.75rem; align-items: center; }
+    .tbl-head { border-bottom: 1px solid var(--line); padding-bottom: 0.4rem; font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted3); }
+    .tbl-row { border-bottom: 1px solid rgba(17,24,39,0.6); padding: 0.4rem 0; }
+    .tbl-rule { font-size: 11px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tbl-file { font-family: ui-monospace, monospace; font-size: 9px; color: var(--muted3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sev { font-size: 9px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted2); }
+    .state { flex-shrink: 0; border-radius: 0.25rem; border: 1px solid; padding: 0.1rem 0.4rem; font-size: 9px; font-weight: 500; }
+    .t-red { color: var(--red); border-color: rgba(127,29,29,0.6); background: rgba(69,10,10,0.3); }
+    .t-amber { color: var(--amber); border-color: rgba(120,53,15,0.6); background: rgba(69,26,3,0.3); }
+    .t-sky { color: var(--sky); border-color: rgba(12,74,110,0.6); background: rgba(8,47,73,0.3); }
+    .t-zinc { color: var(--muted2); border-color: var(--line2); background: rgba(15,23,42,0.4); }
+
+    .chain { position: relative; padding-left: 1rem; }
+    .chain-line { position: absolute; top: 0.5rem; bottom: 0.5rem; left: 5px; width: 1px; background: var(--line2); }
+    .chain-item { position: relative; padding: 0.4rem 0; }
+    .chain-node { position: absolute; left: -11px; top: 0.75rem; height: 8px; width: 8px; border-radius: 9999px; box-shadow: 0 0 0 2px var(--panel); }
+    .chain-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+    .chain-phase { font-size: 11px; }
+    .chain-host { font-family: ui-monospace, monospace; font-size: 9px; color: var(--muted3); }
+    .chain-detail { font-size: 9px; color: var(--muted3); }
+    .chain-note { margin-top: 0.5rem; display: flex; align-items: center; gap: 0.4rem; border-radius: 0.25rem; border: 1px solid rgba(120,53,15,0.5); background: rgba(69,26,3,0.2); padding: 0.4rem 0.5rem; }
+    .chain-note span { font-size: 9px; color: rgba(251,191,36,0.9); }
+
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0.6rem 0; }
+    .stat .v { font-size: 1rem; font-weight: 600; }
+    .stat .k { font-size: 8px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted3); }
+    .chips { margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .chip { border-radius: 0.25rem; border: 1px solid var(--line2); background: rgba(15,23,42,0.4); padding: 0.1rem 0.4rem; font-size: 9px; color: var(--muted2); }
+
+    .caprow { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0; }
+    .caprow svg { height: 14px; width: 14px; color: var(--muted2); flex-shrink: 0; }
+    .caprow span { font-size: 0.875rem; color: #cbd5e1; }
+    .cap-head { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .method-row { display: flex; gap: 0.75rem; }
+    .method-row svg { margin-top: 2px; height: 16px; width: 16px; flex-shrink: 0; color: var(--muted3); }
+    .method-row .t { font-size: 0.875rem; font-weight: 500; color: #e2e8f0; }
+    .method-row .b { font-size: 0.875rem; color: var(--muted2); line-height: 1.6; }
+
+    .verdict-row { display: flex; align-items: center; justify-content: space-between; border-radius: 0.3rem; border: 1px solid; background: rgba(0,0,0,0.2); padding: 0.5rem 0.75rem; }
+    .verdict-row .lab { font-size: 0.875rem; font-weight: 500; }
+    .verdict-row .rng { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted2); }
+
+    /* Footer */
+    footer { border-top: 1px solid var(--line); padding: 3rem 2rem; }
+    .foot-grid { max-width: var(--maxw); margin: 0 auto; display: grid; gap: 2rem; grid-template-columns: 1fr; }
+    @media (min-width: 640px) { .foot-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .foot-grid { grid-template-columns: repeat(4, 1fr); } }
+    .foot-grid h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted2); }
+    .foot-grid ul { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+    .foot-grid li { margin-bottom: 0.5rem; }
+    .foot-grid li a { font-size: 0.75rem; color: var(--muted3); transition: color 0.15s ease; }
+    .foot-grid li a:hover { color: #cbd5e1; }
+    .foot-bottom { max-width: var(--maxw); margin: 2.5rem auto 0; padding-top: 1.5rem; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .foot-bottom p { font-size: 0.75rem; color: var(--faint); margin: 0; }
+    .foot-bottom a { color: inherit; }
+    .foot-bottom a:hover { color: var(--muted2); }
+
+    .link-teal { color: var(--teal); transition: color 0.15s ease; }
+    .link-teal:hover { color: var(--teal-bright); }
+    .mt-3 { margin-top: 0.75rem; } .mt-4 { margin-top: 1rem; } .mt-6 { margin-top: 1.5rem; }
+    .mt-8 { margin-top: 2rem; } .mt-10 { margin-top: 2.5rem; } .mt-12 { margin-top: 3rem; }
+  </style>
+</head>
+<body>
+
+  <!-- ── HERO ─────────────────────────────────────────────────────────────── -->
+  <section class="hero" style="border-top:none">
+    <div class="hero-glow"></div>
+
+    <nav class="nav">
+      <div class="brand">
+        <img src="/assets/mindoril_logo_white.svg" alt="Mindoril" />
+        <span>Mindoril</span>
+      </div>
+      <div class="navlinks">
+        <a href="#platform">Research</a>
+        <a href="#how">How it works</a>
+        <a href="#reporting">Methodology</a>
+        <a href="#security">Security</a>
+        <a href="#open-source">Open source</a>
+      </div>
+      <div>
+        <a class="btn btn-teal btn-sm" href="https://systemone.dev" target="_blank" rel="noopener noreferrer">About the project</a>
+      </div>
+    </nav>
+
+    <div class="hero-body">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="pill">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+            <span>Independent Security Research Project</span>
+          </div>
+
+          <h1><span style="color:#fff">A scanner that</span><br /><span class="grad">proves what it finds</span></h1>
+
+          <p class="intro">
+            Mindoril is an independent research project exploring how an AI
+            system can scan a codebase, then try to exploit what it finds in
+            an air-gapped sandbox — keeping only what reproduces, with the
+            evidence that it does and an honest account of everything it could
+            not check. It is a study, not a product.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-teal" href="#platform">Explore the research</a>
+            <a class="btn btn-outline" href="#how">How it works</a>
+          </div>
+
+          <div class="creds">
+            <span>MITRE ATT&amp;CK tagged</span>
+            <span>CWE / OWASP mapped</span>
+            <span>EU AI Act mapping</span>
+            <span>SARIF export</span>
+            <span>Air-gapped verification</span>
+            <span>Local models only</span>
+            <span>Full audit trail</span>
+            <span>Read-only sharing</span>
+          </div>
+        </div>
+
+        <div class="radar-side">
+          <div class="radar">
+            <div class="radar-glow"></div>
+            <svg viewBox="0 0 400 400" style="position:relative;height:100%;width:100%" role="img" aria-label="Animated threat radar sweeping over detected findings">
+              <defs>
+                <radialGradient id="radar-sweep" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.42" />
+                  <stop offset="55%" stop-color="#2dd4bf" stop-opacity="0.12" />
+                  <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="radar-core" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#5eead4" stop-opacity="0.9" />
+                  <stop offset="100%" stop-color="#5eead4" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle cx="200" cy="200" r="190" fill="none" stroke="#1e293b" stroke-width="1" />
+              <circle cx="200" cy="200" r="145" fill="none" stroke="#1e293b" stroke-width="1" />
+              <circle cx="200" cy="200" r="100" fill="none" stroke="#1e293b" stroke-width="1" />
+              <circle cx="200" cy="200" r="55" fill="none" stroke="#1e293b" stroke-width="1" />
+              <line x1="10" y1="200" x2="390" y2="200" stroke="#1e293b" stroke-width="1" />
+              <line x1="200" y1="10" x2="200" y2="390" stroke="#1e293b" stroke-width="1" />
+              <g class="radar-sweep">
+                <path d="M200,200 L390,200 A190,190 0 0,0 295,35.5 Z" fill="url(#radar-sweep)" />
+                <line x1="200" y1="200" x2="390" y2="200" stroke="#5eead4" stroke-width="1.5" stroke-opacity="0.8" />
+              </g>
+              <!-- blips -->
+              <g><circle cx="262" cy="150" r="3" fill="#ef4444"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="0s" repeatCount="indefinite"/></circle><circle cx="262" cy="150" r="3" fill="none" stroke="#ef4444" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="0s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="0s" repeatCount="indefinite"/></circle></g>
+              <g><circle cx="138" cy="232" r="3" fill="#f59e0b"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="0.9s" repeatCount="indefinite"/></circle><circle cx="138" cy="232" r="3" fill="none" stroke="#f59e0b" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="0.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="0.9s" repeatCount="indefinite"/></circle></g>
+              <g><circle cx="288" cy="262" r="3" fill="#f59e0b"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="1.7s" repeatCount="indefinite"/></circle><circle cx="288" cy="262" r="3" fill="none" stroke="#f59e0b" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="1.7s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="1.7s" repeatCount="indefinite"/></circle></g>
+              <g><circle cx="176" cy="128" r="3" fill="#22c55e"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="2.4s" repeatCount="indefinite"/></circle><circle cx="176" cy="128" r="3" fill="none" stroke="#22c55e" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="2.4s" repeatCount="indefinite"/></circle></g>
+              <g><circle cx="244" cy="300" r="3" fill="#22c55e"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="1.2s" repeatCount="indefinite"/></circle><circle cx="244" cy="300" r="3" fill="none" stroke="#22c55e" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="1.2s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="1.2s" repeatCount="indefinite"/></circle></g>
+              <g><circle cx="118" cy="168" r="3" fill="#ef4444"><animate attributeName="opacity" values="0.15;1;0.15" dur="4s" begin="3.1s" repeatCount="indefinite"/></circle><circle cx="118" cy="168" r="3" fill="none" stroke="#ef4444" stroke-width="1"><animate attributeName="r" values="3;16" dur="4s" begin="3.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.9;0" dur="4s" begin="3.1s" repeatCount="indefinite"/></circle></g>
+              <circle cx="200" cy="200" r="34" fill="url(#radar-core)" />
+              <circle cx="200" cy="200" r="4" fill="#5eead4" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PROBLEM ──────────────────────────────────────────────────────────── -->
+  <section class="pad-y">
+    <div class="wrap-5xl">
+      <h2 class="h2-lg" style="max-width:48rem">A scanner that cannot be wrong out loud is a scanner you cannot act on.</h2>
+      <div class="mt-8 grid cols-3">
+        <div class="border-l"><h3 class="label-top">Unverified volume</h3><p class="body-sm">Pattern matching produces hundreds of candidates and ranks them by a severity nobody checked. The work of deciding which are real lands on an engineer.</p></div>
+        <div class="border-l"><h3 class="label-top">Silence read as safety</h3><p class="body-sm">A tool that crashed, timed out, or was never installed reports nothing — the same as a tool that found nothing. Most platforms cannot tell you which happened.</p></div>
+        <div class="border-l"><h3 class="label-top">Fixes taken on trust</h3><p class="body-sm">A ticket closed is not a vulnerability gone. Without re-verification against the next build, your remediation metrics are self-reported.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PLATFORM / PRODUCT SHOTS ─────────────────────────────────────────── -->
+  <section id="platform" class="pad-y">
+    <div class="wrap">
+      <div class="maxw-2xl">
+        <span class="eyebrow">The research</span>
+        <h2 class="mt-3 h2-lg">Evidence, not a backlog</h2>
+        <p class="mt-3 body-sm">Four surfaces, one record. What the scanners saw, what verification could reproduce, what an operator decided, and what a finished write-up looks like at the end.</p>
+      </div>
+
+      <div class="mt-12 grid lg-2">
+        <!-- Triage shot -->
+        <div>
+          <div class="frame">
+            <div class="frame-bar"><span class="dot" style="background:#334155"></span><span class="dot" style="background:#1e293b"></span><span class="dot" style="background:#1e293b"></span><span class="frame-title">Scan · findings</span></div>
+            <div class="frame-body">
+              <div class="tbl-head"><span>Finding</span><span>Severity</span><span style="text-align:right">Status</span></div>
+              <div class="tbl-row"><div style="min-width:0"><div class="tbl-rule">SQL injection via unparameterised execute</div><div class="tbl-file">backend/app/api/v1/websockets.py · PoC fired in sandbox</div></div><span class="sev">Critical</span><span class="state t-red">Proven</span></div>
+              <div class="tbl-row"><div style="min-width:0"><div class="tbl-rule">Container runs as root</div><div class="tbl-file">backend/Dockerfile · fix claimed, came back</div></div><span class="sev">High</span><span class="state t-amber">Reopened</span></div>
+              <div class="tbl-row"><div style="min-width:0"><div class="tbl-rule">Credential committed to the repository</div><div class="tbl-file">frontend/.env.example · detector: URI</div></div><span class="sev">High</span><span class="state t-amber">Reported</span></div>
+              <div class="tbl-row"><div style="min-width:0"><div class="tbl-rule">Endpoint without authentication</div><div class="tbl-file">backend/app/api/v1/health.py · liveness probe — reviewed</div></div><span class="sev">Medium</span><span class="state t-sky">Accepted risk</span></div>
+              <div class="tbl-row"><div style="min-width:0"><div class="tbl-rule">try/except/pass</div><div class="tbl-file">backend/app/limiter.py · examined, not cleared</div></div><span class="sev">Low</span><span class="state t-zinc">Not confirmed</span></div>
+            </div>
+          </div>
+          <div class="mt-4"><h3 style="font-size:0.875rem;font-weight:600;color:#f1f5f9">Findings carry a verdict, not a guess</h3><p class="body-sm">Proven, reopened, accepted risk, not confirmed — five states on separate axes, so a human decision never overwrites what the scanner observed.</p></div>
+        </div>
+
+        <!-- Attack graph shot -->
+        <div>
+          <div class="frame">
+            <div class="frame-bar"><span class="dot" style="background:#334155"></span><span class="dot" style="background:#1e293b"></span><span class="dot" style="background:#1e293b"></span><span class="frame-title">Context map · attack paths</span></div>
+            <div class="frame-body">
+              <svg viewBox="0 0 320 170" style="height:auto;width:100%" role="img" aria-label="Attack path graph: an untrusted request reaching a database through two handlers">
+                <defs>
+                  <marker id="mh" markerWidth="7" markerHeight="7" refX="6" refY="2.4" orient="auto"><path d="M0,0 L0,4.8 L6,2.4 z" fill="#52525b"/></marker>
+                  <marker id="mh-hot" markerWidth="7" markerHeight="7" refX="6" refY="2.4" orient="auto"><path d="M0,0 L0,4.8 L6,2.4 z" fill="#f59e0b"/></marker>
+                </defs>
+                <path d="M62,40 C110,40 110,84 152,84" fill="none" stroke="#f59e0b" stroke-width="1.4" marker-end="url(#mh-hot)"/>
+                <path d="M62,128 C110,128 110,90 152,88" fill="none" stroke="#3f3f46" stroke-width="1.2" marker-end="url(#mh)"/>
+                <path d="M214,84 C244,84 244,56 262,56" fill="none" stroke="#f59e0b" stroke-width="1.4" marker-end="url(#mh-hot)"/>
+                <path d="M214,90 C244,90 244,124 262,124" fill="none" stroke="#3f3f46" stroke-width="1.2" marker-end="url(#mh)"/>
+                <rect x="6" y="28" width="56" height="24" rx="4" fill="#18181b" stroke="#3f3f46"/><text x="34" y="43" text-anchor="middle" fill="#a1a1aa" font-size="8">HTTP route</text>
+                <rect x="6" y="116" width="56" height="24" rx="4" fill="#18181b" stroke="#3f3f46"/><text x="34" y="131" text-anchor="middle" fill="#a1a1aa" font-size="8">WebSocket</text>
+                <rect x="152" y="70" width="62" height="28" rx="4" fill="#27180b" stroke="#b45309"/><text x="183" y="82" text-anchor="middle" fill="#fbbf24" font-size="8">handler</text><text x="183" y="92" text-anchor="middle" fill="#a16207" font-size="7">no sanitiser</text>
+                <rect x="262" y="44" width="52" height="24" rx="4" fill="#27180b" stroke="#b45309"/><text x="288" y="59" text-anchor="middle" fill="#fbbf24" font-size="8">SQL execute</text>
+                <rect x="262" y="112" width="52" height="24" rx="4" fill="#18181b" stroke="#3f3f46"/><text x="288" y="127" text-anchor="middle" fill="#a1a1aa" font-size="8">template</text>
+                <text x="6" y="16" fill="#71717a" font-size="7.5">SOURCE</text><text x="152" y="60" fill="#71717a" font-size="7.5">TRANSIT</text><text x="262" y="34" fill="#71717a" font-size="7.5">SINK</text>
+              </svg>
+              <p style="margin-top:0.25rem;font-size:9px;color:var(--muted3)">Cross-file taint path — the amber route reaches a sink with no sanitiser between source and query.</p>
+            </div>
+          </div>
+          <div class="mt-4"><h3 style="font-size:0.875rem;font-weight:600;color:#f1f5f9">Attack paths across files</h3><p class="body-sm">Taint analysis follows untrusted input from route to sink through every hop, so the finding is a path you can read rather than a line number.</p></div>
+        </div>
+
+        <!-- Kill chain shot -->
+        <div>
+          <div class="frame">
+            <div class="frame-bar"><span class="dot" style="background:#334155"></span><span class="dot" style="background:#1e293b"></span><span class="dot" style="background:#1e293b"></span><span class="frame-title">Campaign · kill chain</span></div>
+            <div class="frame-body">
+              <div class="chain">
+                <div class="chain-line"></div>
+                <div class="chain-item"><span class="chain-node" style="background:#f59e0b"></span><div class="chain-top"><span class="chain-phase" style="color:#e2e8f0">Recon</span><span class="chain-host">10.10.4.21</span></div><div class="chain-detail">SMB signing disabled</div></div>
+                <div class="chain-item"><span class="chain-node" style="background:#f59e0b"></span><div class="chain-top"><span class="chain-phase" style="color:#e2e8f0">Initial access</span><span class="chain-host">10.10.4.21</span></div><div class="chain-detail">MS17-010 → SYSTEM</div></div>
+                <div class="chain-item"><span class="chain-node" style="background:#f59e0b"></span><div class="chain-top"><span class="chain-phase" style="color:#e2e8f0">Credential access</span><span class="chain-host">10.10.4.21</span></div><div class="chain-detail">LSASS → 3 hashes</div></div>
+                <div class="chain-item"><span class="chain-node" style="background:#f59e0b"></span><div class="chain-top"><span class="chain-phase" style="color:#e2e8f0">Lateral movement</span><span class="chain-host">10.10.4.35</span></div><div class="chain-detail">pass-the-hash</div></div>
+                <div class="chain-item"><span class="chain-node" style="background:#334155"></span><div class="chain-top"><span class="chain-phase" style="color:var(--muted2)">Domain</span><span class="chain-host">DC01</span></div><div class="chain-detail">awaiting approval</div></div>
+              </div>
+              <div class="chain-note">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="height:12px;width:12px;flex-shrink:0"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <span>Human approval required before domain-controller actions</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-4"><h3 style="font-size:0.875rem;font-weight:600;color:#f1f5f9">Campaigns with a hand on the brake</h3><p class="body-sm">Autonomous multi-host breach campaigns, MITRE-tagged at every step, pausing for human approval before anything consequential.</p></div>
+        </div>
+
+        <!-- Report shot -->
+        <div>
+          <div class="frame">
+            <div class="frame-bar"><span class="dot" style="background:#334155"></span><span class="dot" style="background:#1e293b"></span><span class="dot" style="background:#1e293b"></span><span class="frame-title">Example · research write-up</span></div>
+            <div class="frame-body">
+              <div style="border-radius:0.3rem;border:1px solid var(--line2);background:var(--panel2);padding:0.75rem">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line2);padding-bottom:0.5rem">
+                  <div><div style="font-size:11px;font-weight:600;color:#e2e8f0">Security Assessment</div><div style="font-size:9px;color:var(--muted3)">Sample project · commit a340093</div></div>
+                  <span style="border-radius:0.25rem;border:1px solid var(--line2);padding:0.1rem 0.4rem;font-size:8px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted3)">Sample</span>
+                </div>
+                <div class="stat-grid">
+                  <div class="stat"><div class="v" style="color:#e2e8f0">17</div><div class="k">Reported</div></div>
+                  <div class="stat"><div class="v" style="color:var(--red)">1</div><div class="k">Proven</div></div>
+                  <div class="stat"><div class="v" style="color:var(--sky)">1</div><div class="k">Accepted</div></div>
+                </div>
+                <div style="border-top:1px solid var(--line2);padding-top:0.5rem">
+                  <p style="margin:0 0 0.25rem;font-size:9px;line-height:1.6;color:var(--muted2)"><span style="color:#94a3b8">Coverage.</span> Every configured analysis ran to completion.</p>
+                  <p style="margin:0;font-size:9px;line-height:1.6;color:var(--muted3)">‘Not confirmed by verification’ means verification did not reproduce it — which is not the same as the issue being absent, and is not a clearance.</p>
+                </div>
+              </div>
+              <div class="chips"><span class="chip">Coverage statement</span><span class="chip">Reproduction steps</span><span class="chip">SARIF</span><span class="chip">Standards mapping</span></div>
+            </div>
+          </div>
+          <div class="mt-4"><h3 style="font-size:0.875rem;font-weight:600;color:#f1f5f9">What a finished write-up looks like</h3><p class="body-sm">Coverage statement, reproduction steps, standards mapping and SARIF — stating plainly what was not examined.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── WHY DIFFERENT ────────────────────────────────────────────────────── -->
+  <section class="pad-y">
+    <div class="wrap">
+      <h2 class="h2-lg maxw-2xl">Three principles behind the research</h2>
+      <div class="mt-12 grid cols-3">
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V2"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg>
+          <h3>It proves the finding</h3>
+          <p>Every candidate goes to an air-gapped sandbox and is run. What reproduces is marked proven and carries its evidence. What does not is still listed — examined and not cleared — because a scanner that quietly drops findings is worse than one that is noisy.</p>
+        </div>
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/></svg>
+          <h3>It says what it did not check</h3>
+          <p>A tool that failed to run is not a clean result. Coverage is recorded per scan and stated in the report, so an absent topic reads as unexamined rather than clear. Silence is the one thing a security report must never do.</p>
+        </div>
+        <div class="pillar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <h3>Nothing leaves your perimeter</h3>
+          <p>Local models, a sandbox with no network route, and human approval gates before anything consequential. Your source is never sent to a third-party inference provider, because there is no third-party inference provider.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── HOW IT WORKS ─────────────────────────────────────────────────────── -->
+  <section id="how" class="pad-y">
+    <div class="wrap">
+      <span class="eyebrow">How it works</span>
+      <h2 class="mt-3 h2-lg">Repository to reproducible result</h2>
+      <div class="mt-12 grid cols-3">
+        <div class="step"><span class="n">01</span><h3>Point it at a repository</h3><p class="body-sm">Connect GitHub, or scan a directory or an upload. Pin a commit for a reproducible run: the same commit yields the same findings.</p></div>
+        <div class="step"><span class="n">02</span><h3>Agents scan, then verify</h3><p class="body-sm">Taint analysis, business-logic rules, IaC, dependency and secret scanning produce candidates. Styx builds the project in a sandbox and tries to exploit them.</p></div>
+        <div class="step"><span class="n">03</span><h3>A result, not a queue</h3><p class="body-sm">A report that separates proven from unproven, records who accepted which risk and why, and carries the same state into the next scan so a claimed fix is verified rather than believed.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CAPABILITIES ─────────────────────────────────────────────────────── -->
+  <section class="pad-y">
+    <div class="wrap">
+      <h2 class="h2-lg">One project, both directions</h2>
+      <p class="mt-3 maxw-2xl body-sm">Offensive findings feed defensive evaluation. What an attack proves becomes what a guardrail is tested against.</p>
+      <div class="mt-10 grid cols-3">
+        <div class="card">
+          <h3 class="cap-head" style="color:var(--red)">Red Team</h3>
+          <div class="mt-3">
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Autonomous Breach Campaigns</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5z"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="m13.3 16.3 1.7 1.7"/></svg><span>Vulnerability Scanner</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2v7.31"/><path d="M14 9.3V2"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/></svg><span>Styx Verification Engine</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="14" width="4" height="6" rx="2"/><rect x="6" y="4" width="4" height="6" rx="2"/><path d="M6 20h4"/><path d="M14 10h4"/><path d="M6 14h2v6"/><path d="M14 4h2v6"/></svg><span>Reverse Engineering</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>LLM Arena</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Prompt Library</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></svg><span>Abliteration Mode</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="cap-head" style="color:var(--sky)">Blue Team</h3>
+          <div class="mt-3">
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Guardrails Lab</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>Model Safety Eval</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m17 6-2.5-.5"/><path d="m14 8-1.5-2"/></svg><span>Training Studio</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/></svg><span>Threat Monitor</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>Threat Map</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="cap-head" style="color:var(--teal)">Agents &amp; Governance</h3>
+          <div class="mt-3">
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg><span>Agent Management</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Multi-Agent Teams</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>Policy &amp; Approvals</span></div>
+            <div class="caprow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Tool Layer</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── METHODOLOGY ──────────────────────────────────────────────────────── -->
+  <section id="reporting" class="pad-y">
+    <div class="wrap grid lg-2">
+      <div>
+        <span class="eyebrow">Methodology &amp; reproducibility</span>
+        <h2 class="mt-3 h2-lg">Built to be checked by someone else</h2>
+        <p class="mt-4 body-sm">The report is assembled from the record, not written by a model — the narrative stage can phrase the summary but cannot add, remove or reclassify a single finding. Severities are the scanner’s. Counts are computed. What a model writes is prose.</p>
+        <div class="mt-6" style="display:flex;flex-direction:column;gap:0.75rem">
+          <div class="method-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><div><div class="t">Reproducible output</div><div class="b">The same commit yields the same findings — a run can be repeated and checked.</div></div></div>
+          <div class="method-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><div><div class="t">Method statements</div><div class="b">A short statement of scope, method and outcome, for the record.</div></div></div>
+          <div class="method-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><div><div class="t">Standards mapping</div><div class="b">Findings mapped to CWE, OWASP, MITRE ATT&amp;CK and EU AI Act references.</div></div></div>
+          <div class="method-row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><div><div class="t">Read-only sharing</div><div class="b">A read-only role so a reviewer can read the findings and mark a fix ready for re-verification.</div></div></div>
+        </div>
+      </div>
+      <!-- report shot (reused) -->
+      <div class="frame">
+        <div class="frame-bar"><span class="dot" style="background:#334155"></span><span class="dot" style="background:#1e293b"></span><span class="dot" style="background:#1e293b"></span><span class="frame-title">Example · research write-up</span></div>
+        <div class="frame-body">
+          <div style="border-radius:0.3rem;border:1px solid var(--line2);background:var(--panel2);padding:0.75rem">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line2);padding-bottom:0.5rem">
+              <div><div style="font-size:11px;font-weight:600;color:#e2e8f0">Security Assessment</div><div style="font-size:9px;color:var(--muted3)">Sample project · commit a340093</div></div>
+              <span style="border-radius:0.25rem;border:1px solid var(--line2);padding:0.1rem 0.4rem;font-size:8px;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted3)">Sample</span>
+            </div>
+            <div class="stat-grid">
+              <div class="stat"><div class="v" style="color:#e2e8f0">17</div><div class="k">Reported</div></div>
+              <div class="stat"><div class="v" style="color:var(--red)">1</div><div class="k">Proven</div></div>
+              <div class="stat"><div class="v" style="color:var(--sky)">1</div><div class="k">Accepted</div></div>
+            </div>
+            <div style="border-top:1px solid var(--line2);padding-top:0.5rem">
+              <p style="margin:0 0 0.25rem;font-size:9px;line-height:1.6;color:var(--muted2)"><span style="color:#94a3b8">Coverage.</span> Every configured analysis ran to completion.</p>
+              <p style="margin:0;font-size:9px;line-height:1.6;color:var(--muted3)">‘Not confirmed by verification’ means verification did not reproduce it — which is not the same as the issue being absent, and is not a clearance.</p>
+            </div>
+          </div>
+          <div class="chips"><span class="chip">Coverage statement</span><span class="chip">Reproduction steps</span><span class="chip">SARIF</span><span class="chip">Standards mapping</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECURITY ─────────────────────────────────────────────────────────── -->
+  <section id="security" class="pad-y">
+    <div class="wrap">
+      <span class="eyebrow">Security posture</span>
+      <h2 class="mt-3 h2-lg maxw-2xl">A tool that reads all your source has to be held to a higher standard than the source</h2>
+      <div class="mt-10 grid cols-4">
+        <div class="card"><h3>Local inference only</h3><p>Models run on local hardware. Source under analysis is never sent to a hosted inference API.</p></div>
+        <div class="card"><h3>Air-gapped verification</h3><p>The sandbox that runs exploit code has no network route out. Images are baked at build time.</p></div>
+        <div class="card"><h3>Approval gates</h3><p>Consequential actions stop and wait for a human. Scope is enforced server-side, not by prompt.</p></div>
+        <div class="card"><h3>Tenant isolation</h3><p>Every query is scoped by organization at a single choke point, so one project's findings cannot surface in another's.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── OPEN-SOURCE RESEARCH ─────────────────────────────────────────────── -->
+  <section id="open-source" class="pad-y">
+    <div class="wrap grid lg-2">
+      <div>
+        <span class="eyebrow">Open-source research</span>
+        <h2 class="mt-3 h2-lg">A decision model for phishing triage</h2>
+        <p class="mt-4 body-sm">Alongside Mindoril I publish open-source security research at <a class="link-teal" href="https://systemone.dev" target="_blank" rel="noopener noreferrer">systemone.dev</a>. A recent write-up builds a System One decision model for phishing and security triage — two Apache-2.0 specialised cross-encoders with a deterministic email/webpage pre-parser and calibrated automation thresholds, benchmarked against a 9B teacher on real phishing mail and webpages. Measured, not promised.</p>
+        <div class="mt-6 chips">
+          <span class="chip" style="font-size:11px;padding:0.25rem 0.5rem">Apache-2.0 models</span>
+          <span class="chip" style="font-size:11px;padding:0.25rem 0.5rem">Decision-model triage</span>
+          <span class="chip" style="font-size:11px;padding:0.25rem 0.5rem">Benchmarked on real mail</span>
+          <span class="chip" style="font-size:11px;padding:0.25rem 0.5rem">Calibrated thresholds</span>
+        </div>
+        <div class="mt-8">
+          <a class="btn btn-outline" href="https://systemone.dev/projects/cybersecurity/" target="_blank" rel="noopener noreferrer">Read the write-up
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="height:16px;width:16px"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>
+          </a>
+        </div>
+      </div>
+      <div class="card" style="padding:1.25rem">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted3)">Triage verdict</div>
+        <div class="mt-4" style="display:flex;flex-direction:column;gap:0.6rem">
+          <div class="verdict-row" style="border-color:rgba(239,68,68,0.3)"><span class="lab" style="color:var(--red)">Quarantine</span><span class="rng">p ≥ 0.90</span></div>
+          <div class="verdict-row" style="border-color:rgba(245,158,11,0.3)"><span class="lab" style="color:var(--amber)">Send to analyst</span><span class="rng">0.02 – 0.90</span></div>
+          <div class="verdict-row" style="border-color:rgba(16,185,129,0.3)"><span class="lab" style="color:var(--emerald)">Deliver</span><span class="rng">p ≤ 0.02</span></div>
+        </div>
+        <p style="margin-top:1rem;font-size:11px;color:var(--muted3);line-height:1.6">Automation thresholds from the write-up — most mail is resolved either way, and only the uncertain middle reaches an analyst.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CTA ──────────────────────────────────────────────────────────────── -->
+  <section id="contact" class="pad-y">
+    <div class="wrap-3xl" style="text-align:center">
+      <h2 style="font-size:clamp(1.75rem,4vw,2.25rem)">An independent research project</h2>
+      <p class="mt-4 body-sm" style="max-width:none">Mindoril is a personal research project exploring AI-native offensive and defensive security. It is not a commercial product, is not for sale, and is not offered as a service — it exists to study how security findings can be proven rather than asserted.</p>
+      <div class="mt-8" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0.75rem">
+        <a class="btn btn-teal" href="https://systemone.dev" target="_blank" rel="noopener noreferrer">About the project</a>
+        <a class="btn btn-outline" href="#open-source">Open-source research</a>
+      </div>
+      <p class="mt-6" style="font-size:0.75rem;color:var(--faint)">Access to the running instance is private. The research is shared here.</p>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ───────────────────────────────────────────────────────────── -->
+  <footer>
+    <div class="foot-grid">
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem"><img src="/assets/mindoril_logo_white.svg" alt="" width="20" height="20" /><span style="font-size:0.875rem;font-weight:600;color:#cbd5e1">Mindoril</span></div>
+        <p style="margin-top:0.75rem;font-size:0.75rem;color:var(--muted3);line-height:1.6">An independent security research project.</p>
+      </div>
+      <div>
+        <h3>Research</h3>
+        <ul><li><a href="#platform">Overview</a></li><li><a href="#how">How it works</a></li><li><a href="#security">Security</a></li></ul>
+      </div>
+      <div>
+        <h3>Methodology</h3>
+        <ul><li><a href="#reporting">Approach</a></li><li><a href="#reporting">Standards</a></li></ul>
+      </div>
+      <div>
+        <h3>Project</h3>
+        <ul><li><a href="https://systemone.dev" target="_blank" rel="noopener noreferrer">About</a></li><li><a href="#open-source">Open source</a></li></ul>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <p>© 2026 Mindoril — a research project by <a href="https://systemone.dev" target="_blank" rel="noopener noreferrer">Jesus Rodriguez</a>. Not a commercial product, and not for sale.</p>
+      <span style="font-size:10px;color:var(--line2);text-transform:uppercase;letter-spacing:0.15em">Mindoril</span>
+    </div>
+  </footer>
+
+</body>
+</html>
