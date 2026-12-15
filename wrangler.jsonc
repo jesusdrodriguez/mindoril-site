@@ -1,0 +1,15 @@
+{
+  // Serve this repository as a purely static site via Cloudflare Workers
+  // static assets. There is no Worker script (no "main"), so Cloudflare serves
+  // the files in "directory" directly — index.html, /assets/*, and the _headers
+  // rules. This replaces the default "Hello world" Worker that the import flow
+  // created.
+  //
+  // NOTE: "name" must match the Worker project name shown in the Cloudflare
+  // dashboard (Workers & Pages). If yours differs, change it to match.
+  "name": "mindoril-site",
+  "compatibility_date": "2024-12-01",
+  "assets": {
+    "directory": "."
+  }
+}
